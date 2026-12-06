@@ -1,52 +1,44 @@
-# Automated Job Application Emailer & Nightly Discovery
+# Automated Job Application Emailer & Discovery (Linux, macOS, Windows)
 
-Discovers matching software/AI jobs, generates a tailored 1-page CV PDF matching your exact CV template and section order for each job description, and sends tailored application emails via Gmail SMTP.
+Cross-platform Python automation that discovers matching software/AI jobs, generates a tailored 1-page CV PDF matching your exact CV layout for each job description, and sends tailored application emails via Gmail SMTP.
 
-## Required & Optional `.env` Keys
+## Requirements
+- Python 3.12+ (`pip install requests beautifulsoup4`)
+- Google Chrome, Chromium, or Microsoft Edge (for HTML → PDF CV rendering; optionally set `CHROME_PATH` in `.env`)
 
-Add these to `solinify-whatsapp-crm-BackEnd/.env` (or `job_emailer/.env`):
+## `.env` Configuration
+
+Create `job_emailer/.env`:
 
 ```env
 # Required for sending via Gmail
-GMAIL=npmuhammedsahal@gmail.com
+GMAIL=your_email@gmail.com
 GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
 
-# Optional (for AI-powered CV & bullet tailoring; falls back to keyword tailoring if omitted)
+# Optional AI CV tailoring (pick any one)
+GROQ_API_KEY=gsk_...
 OPENAI_API_KEY=sk-...
-# or
 GEMINI_API_KEY=...
 
-# Optional (for Google Jobs / LinkedIn / Indeed / Naukri aggregation via RapidAPI JSearch)
+# Optional Google Search / Aggregator job discovery
+SERPER_API_KEY=...
 JSEARCH_API_KEY=...
 ```
 
-## Usage
+## Usage (Any OS)
 
-1. **Discover jobs** (from Remotive, Arbeitnow, and JSearch if `JSEARCH_API_KEY` is set):
+1. **Run once (discover + preview without sending):**
    ```bash
-   python3 job_finder.py
+   python run_automation.py --dry-run
    ```
-2. **Dry-run preview** (generates tailored CVs in `generated_cvs/` and prints emails without sending):
+2. **Run once (discover + tailor CVs + send up to 25 + notify):**
    ```bash
-   python3 emailer.py
+   python run_automation.py
    ```
-3. **Send applications**:
+3. **Auto-install daily schedule (auto-detects Linux, macOS, or Windows):**
    ```bash
-   python3 emailer.py --send --delay 15
+   python setup_schedule.py --os auto --times 10:00,22:00
    ```
-
-## Nightly Cron Setup (Local Linux or AWS EC2)
-
-Run every night at 11:30 PM:
-```bash
-crontab -e
-```
-Add:
-```cron
-30 23 * * * /bin/bash "/path/to/job_emailer/run_nightly.sh"
-```
-
-### AWS Hosting Checklist
-- Keep the EC2 instance running 24/7 (or trigger via AWS EventBridge).
-- Install `python3`, `python3-requests`, `python3-bs4`, and `google-chrome-stable` (or `chromium`) for HTML-to-PDF CV generation.
-- Copy `.env` with `GMAIL`, `GMAIL_APP_PASSWORD`, and optional `OPENAI_API_KEY` / `GEMINI_API_KEY` / `JSEARCH_API_KEY`.
+   Or pick an OS explicitly (`--os linux`, `--os macos`, `--os windows`) or preview with `--print-only`:
+   - **Linux / macOS:** Installs a `crontab` entry.
+   - **Windows:** Creates Windows Task Scheduler tasks (`JobEmailer_1`, `JobEmailer_2`).

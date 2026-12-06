@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -295,15 +296,48 @@ def render_cv_html(data: dict[str, Any]) -> str:
 """
 
 
+def find_browser() -> str | None:
+    """Locate Chrome/Chromium/Edge across Linux, macOS, and Windows."""
+    custom = os.environ.get("CHROME_PATH", "").strip()
+    if custom and Path(custom).exists():
+        return custom
+
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+
+    system = platform.system()
+    candidates: list[Path] = []
+    if system == "Darwin":
+        candidates = [
+            Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            Path("/Applications/Chromium.app/Contents/MacOS/Chromium"),
+        ]
+    elif system == "Windows":
+        local_app = Path(os.environ.get("LOCALAPPDATA", ""))
+        candidates = [
+            Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+            Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+            local_app / "Google/Chrome/Application/chrome.exe",
+            Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        ]
+
+    for path in candidates:
+        if path.exists():
+            return str(path)
+    return None
+
+
 def html_to_pdf(html_content: str, output_pdf: Path) -> Path:
     """Convert HTML string to PDF using headless Chrome/Chromium."""
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
     html_path = output_pdf.with_suffix(".html")
     html_path.write_text(html_content, encoding="utf-8")
 
-    browser = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    browser = find_browser()
     if not browser:
-        raise RuntimeError("No headless Chrome/Chromium binary found for PDF generation.")
+        raise RuntimeError("No headless Chrome/Chromium/Edge binary found for PDF generation (set CHROME_PATH in .env).")
 
     subprocess.run(
         [

@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cv_generator
 import emailer
 import job_finder
+import setup_schedule
 from templates import build_email_content, infer_track
 
 
@@ -137,6 +138,17 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
     def test_extract_emails_filters_noreply(self):
         text = "Apply to careers@acme.io or noreply@acme.io. Image logo@2x.png"
         self.assertEqual(job_finder.extract_emails(text), ["careers@acme.io"])
+
+    def test_cross_platform_schedule_commands(self):
+        linux_cmds = setup_schedule.build_schedule_commands("linux", ["10:00", "22:00"], python_exe="/usr/bin/python3")
+        self.assertEqual(len(linux_cmds), 1)
+        self.assertTrue(linux_cmds[0].startswith("0 10,22 * * *"))
+
+        win_cmds = setup_schedule.build_schedule_commands("windows", ["10:00", "22:00"], python_exe="python.exe")
+        self.assertEqual(len(win_cmds), 2)
+        self.assertIn("schtasks /Create", win_cmds[0])
+        self.assertIn("/ST 10:00", win_cmds[0])
+        self.assertIn("/ST 22:00", win_cmds[1])
 
 
 if __name__ == "__main__":
