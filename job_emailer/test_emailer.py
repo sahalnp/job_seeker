@@ -1,0 +1,143 @@
+"""Unit tests for the automated job application emailer."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import cv_generator
+import emailer
+import job_finder
+from templates import build_email_content, infer_track
+
+
+class TestTemplates(unittest.TestCase):
+    def test_infer_track_from_role(self):
+        self.assertEqual(infer_track("Python Backend Developer"), "backend")
+        self.assertEqual(infer_track("Senior React Frontend Engineer"), "frontend")
+        self.assertEqual(infer_track("AI / LLM Engineer"), "ai")
+        self.assertEqual(infer_track("Software Engineer"), "fullstack")
+
+    def test_build_email_content_includes_profile_and_role(self):
+        subject, body = build_email_content(
+            company="Acme Corp",
+            role="Django Backend Engineer",
+            hiring_manager="Priya",
+            custom_note="Loved your recent product launch.",
+        )
+        self.assertIn("Django Backend Engineer", subject)
+        self.assertIn("Muhammed Sahal", subject)
+        self.assertIn("Dear Priya,", body)
+        self.assertIn("Acme Corp", body)
+        self.assertIn("Loved your recent product launch.", body)
+        self.assertIn("GINGR Technologies", body)
+        self.assertIn("npmuhammedsahal@gmail.com", body)
+
+
+class TestEmailer(unittest.TestCase):
+    def test_resolve_credentials_missing_password_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text("GMAIL=npmuhammedsahal@gmail.com\n", encoding="utf-8")
+            with patch.dict("os.environ", {}, clear=True):
+                with self.assertRaises(ValueError) as ctx:
+                    emailer.resolve_credentials(env_path)
+                self.assertIn("GMAIL_APP_PASSWORD", str(ctx.exception))
+
+    def test_resolve_credentials_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text(
+                "GMAIL=npmuhammedsahal@gmail.com\nGMAIL_APP_PASSWORD=abcd efgh ijkl mnop\n",
+                encoding="utf-8",
+            )
+            with patch.dict("os.environ", {}, clear=True):
+                gmail, pwd = emailer.resolve_credentials(env_path)
+                self.assertEqual(gmail, "npmuhammedsahal@gmail.com")
+                self.assertEqual(pwd, "abcd efgh ijkl mnop")
+
+    def test_dry_run_and_mocked_send_with_dedup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            env_path = tmp_dir / ".env"
+            env_path.write_text(
+                "GMAIL=npmuhammedsahal@gmail.com\nGMAIL_APP_PASSWORD=test-app-pass\n",
+                encoding="utf-8",
+            )
+            cv_path = tmp_dir / "cv.pdf"
+            cv_path.write_bytes(b"%PDF-1.4 fake cv content")
+
+            jobs_csv = tmp_dir / "jobs.csv"
+            jobs_csv.write_text(
+                "email,company,role,track,hiring_manager,custom_note\n"
+                "hr@acme.com,Acme,Full-Stack Engineer,fullstack,,\n",
+                encoding="utf-8",
+            )
+            log_path = tmp_dir / "sent_log.csv"
+
+            with patch.dict("os.environ", {}, clear=True):
+                dry_stats, _ = emailer.process_applications(
+                    jobs_csv=jobs_csv,
+                    cv_path=cv_path,
+                    log_path=log_path,
+                    dry_run=True,
+                    env_file=env_path,
+                )
+                self.assertEqual(dry_stats["previewed"], 1)
+                self.assertFalse(log_path.exists())
+
+                with patch.object(emailer, "send_via_gmail") as mock_send:
+                    send_stats, results = emailer.process_applications(
+                        jobs_csv=jobs_csv,
+                        cv_path=cv_path,
+                        log_path=log_path,
+                        dry_run=False,
+                        delay_seconds=0,
+                        env_file=env_path,
+                    )
+                    self.assertEqual(send_stats["sent"], 1)
+                    self.assertEqual(len(results), 1)
+                    self.assertEqual(mock_send.call_count, 1)
+                    sent_msg = mock_send.call_args.kwargs["msg"]
+                    self.assertEqual(sent_msg["To"], "hr@acme.com")
+                    attachments = list(sent_msg.iter_attachments())
+                    self.assertEqual(len(attachments), 1)
+                    self.assertEqual(attachments[0].get_filename(), "cv.pdf")
+
+                    # Second run should skip duplicate
+                    dup_stats, _ = emailer.process_applications(
+                        jobs_csv=jobs_csv,
+                        cv_path=cv_path,
+                        log_path=log_path,
+                        dry_run=False,
+                        delay_seconds=0,
+                        env_file=env_path,
+                    )
+                    self.assertEqual(dup_stats["skipped"], 1)
+                    self.assertEqual(mock_send.call_count, 1)
+
+
+class TestCVGeneratorAndFinder(unittest.TestCase):
+    def test_tailor_cv_html_preserves_section_order(self):
+        data = cv_generator.tailor_cv_data(
+            job_description="Looking for an AI/LLM Python FastAPI engineer",
+            role="AI Engineer",
+            company="Beta AI",
+        )
+        html_doc = cv_generator.render_cv_html(data)
+        self.assertIn("Muhammed Sahal", html_doc)
+        self.assertLess(html_doc.index("Professional Summary"), html_doc.index("Experience"))
+        self.assertLess(html_doc.index("Experience"), html_doc.index("Projects"))
+        self.assertLess(html_doc.index("Projects"), html_doc.index("Technical Skills"))
+        self.assertLess(html_doc.index("Technical Skills"), html_doc.index("Education"))
+
+    def test_extract_emails_filters_noreply(self):
+        text = "Apply to careers@acme.io or noreply@acme.io. Image logo@2x.png"
+        self.assertEqual(job_finder.extract_emails(text), ["careers@acme.io"])
+
+
+if __name__ == "__main__":
+    unittest.main()
