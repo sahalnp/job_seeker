@@ -136,7 +136,7 @@ def process_applications(
     env_file: Path | None = None,
     tailor_cv: bool = True,
     generated_cvs_dir: Path = DEFAULT_GENERATED_CVS_DIR,
-    max_send: int = 25,
+    max_send: int = 0,
 ) -> tuple[dict[str, int], list[str]]:
     """Process all pending job rows in jobs_csv and send (or preview) emails."""
     if not jobs_csv.exists():
@@ -262,7 +262,7 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="Send even if already recorded in sent_log.csv")
     parser.add_argument("--no-tailor-cv", action="store_true", help="Disable per-job tailored CV generation")
     parser.add_argument("--notify-self", action="store_true", help="Email a run summary to your own Gmail")
-    parser.add_argument("--max-send", type=int, default=25, help="Max emails to send per run (0 for unlimited)")
+    parser.add_argument("--max-send", type=int, default=0, help="Max emails to send per run (0 for unlimited)")
     args = parser.parse_args()
 
     stats, run_results = process_applications(

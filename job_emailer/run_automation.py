@@ -65,7 +65,7 @@ def run_step(cmd: list[str], log_file) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run job discovery and application emailer")
     parser.add_argument("--delay", type=float, default=15.0, help="Seconds between emails")
-    parser.add_argument("--max-send", type=int, default=25, help="Max emails per run")
+    parser.add_argument("--max-send", type=int, default=0, help="Max emails per run (0 for unlimited)")
     parser.add_argument("--dry-run", action="store_true", help="Preview without sending emails")
     args = parser.parse_args()
 
