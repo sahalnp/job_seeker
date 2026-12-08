@@ -236,6 +236,7 @@ def send_run_summary_email(
     app_password: str,
     stats: dict[str, int],
     run_results: list[dict[str, str]],
+    summary_prefix: str = "[Job Emailer Summary]",
 ) -> None:
     """Send an HTML-table summary notification email to the user's own Gmail after a run."""
     ts = datetime.now(timezone.utc).isoformat()
@@ -243,7 +244,7 @@ def send_run_summary_email(
     msg["From"] = sender
     msg["To"] = sender
     msg["Subject"] = (
-        f"[Job Emailer Summary] Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}"
+        f"{summary_prefix} Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}"
     )
 
     plain_rows = [

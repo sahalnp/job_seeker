@@ -30,7 +30,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_COMPANIES_CSV = BASE_DIR / "companies.csv"
 DEFAULT_COMPANY_SENT_LOG = BASE_DIR / "company_sent_log.csv"
 
-SKIP_DOMAINS = (
+DIRECTORY_DOMAINS = (
     "linkedin.com",
     "facebook.com",
     "instagram.com",
@@ -53,7 +53,18 @@ SKIP_DOMAINS = (
     "wikipedia.org",
     "glassdoor.",
     "ambitionbox.",
+    "infopark.in",
+    "technopark.org",
+    "cyberparkkerala.org",
+    "ycombinator.com",
+    "google.com",
+    "github.com",
+    "reddit.com",
 )
+
+
+def _is_directory_domain(domain: str) -> bool:
+    return any(d in domain for d in DIRECTORY_DOMAINS)
 
 
 def _domain_of(url: str) -> str:
@@ -140,16 +151,46 @@ def inspect_company_website(url: str, hunter_key: str = "") -> tuple[str, str]:
     return best_email, summary
 
 
+def _extract_company_links_from_directory(url: str, limit: int = 15) -> list[str]:
+    """Extract outbound company website URLs from a directory/IT-park listing page."""
+    links: list[str] = []
+    try:
+        resp = requests.get(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; JobSeekerBot/1.0)"},
+            timeout=12,
+        )
+        if not resp.ok or "text/html" not in resp.headers.get("Content-Type", ""):
+            return links
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for a in soup.find_all("a", href=True):
+            href = a["href"].strip()
+            if not href.startswith("http"):
+                continue
+            dom = _domain_of(href)
+            if not dom or _is_directory_domain(dom):
+                continue
+            root_url = f"{urlparse(href).scheme}://{urlparse(href).netloc}"
+            if root_url not in links:
+                links.append(root_url)
+            if len(links) >= limit:
+                break
+    except Exception:
+        pass
+    return links
+
+
 def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[str, str]]:
-    """Search Google (via Serper.dev) for IT/software companies & startups and extract emails/profiles."""
+    """Search Google (via Serper.dev) for real IT/software companies & startups and extract emails/profiles."""
     queries = (
         [f'"{custom_company}" IT software company "careers@" OR "hr@" OR "contact@"']
         if custom_company.strip()
         else [
-            '(site:infopark.in OR site:technopark.org OR site:cyberparkkerala.org) software IT company "@"',
-            '(site:clutch.co OR site:goodfirms.co OR site:techbehemoths.com OR site:themanifest.com) "software development" India "@"',
-            '(site:ycombinator.com/companies OR site:crunchbase.com OR site:wellfound.com OR site:f6s.com OR site:startupblink.com) Python OR React OR AI startup',
-            '"software company" OR "IT company" Kerala OR Bengaluru OR remote "careers@" OR "hr@" Python OR Django OR React',
+            '"software company" "Infopark" OR "Technopark" OR "Cyberpark" "careers@" OR "hr@" OR "info@"',
+            '"Python" OR "Django" OR "React" "software company" Kerala OR Kochi OR Trivandrum "careers@" OR "hr@"',
+            '"software development company" India "careers@" OR "hr@" OR "jobs@" -site:linkedin.com -site:clutch.co',
+            '"AI startup" OR "SaaS startup" India OR remote "careers@" OR "jobs@" OR "hello@" Python OR React',
+            '(site:infopark.in/companies OR site:technopark.org/company-details) software',
         ]
     )
 
@@ -158,49 +199,61 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
     hunter_key = os.environ.get("HUNTER_API_KEY", "").strip()
 
     for query in queries:
-        try:
-            resp = requests.post(
-                "https://google.serper.dev/search",
-                headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
-                json={"q": query, "num": 10},
-                timeout=20,
-            )
-            resp.raise_for_status()
-            for item in resp.json().get("organic", []):
-                title = item.get("title", "")
-                snippet = item.get("snippet", "")
-                link = item.get("link", "")
-                domain = _domain_of(link)
-                if not domain or domain in seen_domains:
-                    continue
-                seen_domains.add(domain)
-
-                emails = extract_emails(f"{title} {snippet}")
-                email = _pick_best_email(emails, domain)
-                site_summary = f"{title}\n{snippet}"
-
-                # If it's a company's own website (not a directory), inspect it for tech stack + HR email
-                if not any(d in domain for d in SKIP_DOMAINS):
-                    site_email, scraped_text = inspect_company_website(link, hunter_key=hunter_key)
-                    if site_email:
-                        email = site_email
-                    if scraped_text:
-                        site_summary = f"{title}\n{snippet}\n{scraped_text}"
-
-                if not email:
-                    continue
-
-                company_name = re.split(r"\s+[-|–|:]\s+", title)[0].strip()[:60] or domain
-                companies.append(
-                    {
-                        "email": email,
-                        "company": company_name,
-                        "website": link,
-                        "company_summary": site_summary[:2500],
-                    }
+        for page in (1, 2):
+            try:
+                resp = requests.post(
+                    "https://google.serper.dev/search",
+                    headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
+                    json={"q": query, "num": 10, "page": page},
+                    timeout=20,
                 )
-        except Exception as exc:
-            print(f"[WARN] Company search failed: {exc}")
+                resp.raise_for_status()
+                for item in resp.json().get("organic", []):
+                    title = item.get("title", "")
+                    snippet = item.get("snippet", "")
+                    link = item.get("link", "")
+                    domain = _domain_of(link)
+                    if not domain:
+                        continue
+
+                    candidate_urls: list[tuple[str, str, str]] = []
+                    if _is_directory_domain(domain):
+                        for ext_url in _extract_company_links_from_directory(link):
+                            ext_dom = _domain_of(ext_url)
+                            if ext_dom and ext_dom not in seen_domains:
+                                candidate_urls.append((ext_url, ext_dom, ext_dom.split(".")[0].title()))
+                    elif domain not in seen_domains:
+                        clean_name = re.split(r"\s+[-|–|:]\s+", title)[0].strip()[:60] or domain
+                        candidate_urls.append((link, domain, clean_name))
+
+                    for target_url, target_dom, company_name in candidate_urls:
+                        if target_dom in seen_domains:
+                            continue
+                        seen_domains.add(target_dom)
+
+                        emails = extract_emails(f"{title} {snippet}") if target_url == link else []
+                        email = _pick_best_email([e for e in emails if not _is_directory_domain(e.split("@")[-1])], target_dom)
+                        site_summary = f"{title}\n{snippet}" if target_url == link else ""
+
+                        site_email, scraped_text = inspect_company_website(target_url, hunter_key=hunter_key)
+                        if site_email and not _is_directory_domain(site_email.split("@")[-1]):
+                            email = site_email
+                        if scraped_text:
+                            site_summary = f"{site_summary}\n{scraped_text}".strip()
+
+                        if not email:
+                            continue
+
+                        companies.append(
+                            {
+                                "email": email,
+                                "company": company_name,
+                                "website": target_url,
+                                "company_summary": site_summary[:2500],
+                            }
+                        )
+            except Exception as exc:
+                print(f"[WARN] Company search failed (page {page}): {exc}")
     return companies
 
 
@@ -378,7 +431,7 @@ def run_outreach(
             print(f"[FAILED] {email} | {company} -> {exc}")
 
     if not dry_run and notify_self:
-        send_run_summary_email(sender, app_password, stats, run_results)
+        send_run_summary_email(sender, app_password, stats, run_results, summary_prefix="[Company Email Sending]")
         print(f"[NOTIFY] Company outreach summary sent to {sender}")
 
     return stats, run_results
