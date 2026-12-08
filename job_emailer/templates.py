@@ -71,6 +71,30 @@ TEMPLATES: dict[str, RoleTemplate] = {
             "- Experienced with end-to-end deployment using Docker, AWS, and CI/CD with GitHub Actions."
         ),
     ),
+    "mern": RoleTemplate(
+        subject="Application for {role} – Muhammed Sahal (MERN Stack: Node.js, Express, React, MongoDB, Next.js)",
+        intro=(
+            "I am writing to apply for the {role} position at {company}. "
+            "I am a Full-Stack MERN Engineer with 2+ years of production experience building and shipping MongoDB, Express.js, React, and Node.js applications end to end with Next.js, TypeScript, Docker, and AWS."
+        ),
+        highlights=(
+            "- At GINGR Technologies, built real-time POS dashboards and Node.js/Express REST APIs, improving dashboard response time by 25% and cutting API latency by 30%.\n"
+            "- Built an AI-powered WhatsApp & Instagram CRM (Node.js, Express.js, React.js, MongoDB, Socket.IO) with real-time agent sync and RBAC.\n"
+            "- Built and deployed a solo Full-Stack Web Platform (Node.js + Express + MongoDB + Next.js SSR) on AWS with Docker and S3."
+        ),
+    ),
+    "forward_deployed": RoleTemplate(
+        subject="Application for {role} – Muhammed Sahal (Forward Deployed Engineer: Python, React/Next.js, AWS)",
+        intro=(
+            "I am excited to apply for the {role} role at {company}. "
+            "I am a Forward Deployed / Full-Stack Engineer with 2+ years of hands-on production experience shipping end-to-end systems, debugging live customer issues, and working directly with stakeholders to deliver real-world impact."
+        ),
+        highlights=(
+            "- Supported live POS systems handling 100+ daily transactions at GINGR Technologies, diagnosing production issues and keeping real-time updates stable.\n"
+            "- Built Django/FastAPI + PostgreSQL backends and React/Next.js frontends, reducing API latency by 30% and improving dashboard speed by 25%.\n"
+            "- Designed and deployed full-stack platforms solo on AWS with Docker, S3, and AI/LLM integrations."
+        ),
+    ),
 }
 
 
@@ -81,6 +105,10 @@ def infer_track(role: str, explicit_track: str = "") -> str:
         return track
 
     role_lower = role.lower()
+    if any(k in role_lower for k in ("forward deployed", "forward-deployed", "solutions engineer", "deployment engineer")):
+        return "forward_deployed"
+    if any(k in role_lower for k in ("mern", "node.js", "nodejs", "express", "mongodb")):
+        return "mern"
     if any(k in role_lower for k in ("ai", "llm", "ml", "genai", "automation")):
         return "ai"
     if any(k in role_lower for k in ("frontend", "front-end", "react", "next.js", "nextjs", "ui")):

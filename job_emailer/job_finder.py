@@ -23,6 +23,11 @@ PREFERRED_KEYWORDS = (
     "full stack",
     "full-stack",
     "fullstack",
+    "mern",
+    "node.js",
+    "nodejs",
+    "express",
+    "mongodb",
     "react",
     "next.js",
     "nextjs",
@@ -32,6 +37,10 @@ PREFERRED_KEYWORDS = (
     "software engineer",
     "backend",
     "frontend",
+    "forward deployed",
+    "forward-deployed",
+    "solutions engineer",
+    "deployment engineer",
 )
 
 
@@ -121,6 +130,138 @@ def fetch_arbeitnow_jobs(limit: int = 50) -> list[dict[str, str]]:
     return jobs
 
 
+def fetch_remoteok_jobs(limit: int = 50) -> list[dict[str, str]]:
+    """Fetch remote developer jobs from Remote OK's public JSON API."""
+    jobs: list[dict[str, str]] = []
+    try:
+        resp = requests.get(
+            "https://remoteok.com/api",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; JobSeekerBot/1.0)"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        for item in resp.json()[1 : limit + 1]:
+            if not isinstance(item, dict):
+                continue
+            title = item.get("position", "")
+            company = item.get("company", "")
+            desc = strip_html(item.get("description", ""))
+            if not matches_preferences(title, desc):
+                continue
+            for email in extract_emails(desc):
+                jobs.append(
+                    {
+                        "email": email,
+                        "company": company,
+                        "role": title,
+                        "track": "",
+                        "hiring_manager": "",
+                        "custom_note": f"Found via Remote OK ({item.get('url', '')}).",
+                        "job_description": desc[:2500],
+                    }
+                )
+    except Exception as exc:
+        print(f"[WARN] Remote OK fetch failed: {exc}")
+    return jobs
+
+
+def fetch_himalayas_jobs(limit: int = 50) -> list[dict[str, str]]:
+    """Fetch worldwide remote jobs from Himalayas' public JSON API."""
+    jobs: list[dict[str, str]] = []
+    try:
+        resp = requests.get(f"https://himalayas.app/jobs/api?limit={limit}", timeout=20)
+        resp.raise_for_status()
+        for item in resp.json().get("jobs", []):
+            title = item.get("title", "")
+            company = item.get("companyName", "")
+            desc = strip_html(item.get("description", ""))
+            if not matches_preferences(title, desc):
+                continue
+            for email in extract_emails(desc):
+                jobs.append(
+                    {
+                        "email": email,
+                        "company": company,
+                        "role": title,
+                        "track": "",
+                        "hiring_manager": "",
+                        "custom_note": f"Found via Himalayas ({item.get('applicationLink', '')}).",
+                        "job_description": desc[:2500],
+                    }
+                )
+    except Exception as exc:
+        print(f"[WARN] Himalayas fetch failed: {exc}")
+    return jobs
+
+
+def fetch_workingnomads_jobs(limit: int = 50) -> list[dict[str, str]]:
+    """Fetch remote software jobs from Working Nomads' public JSON API."""
+    jobs: list[dict[str, str]] = []
+    try:
+        resp = requests.get("https://www.workingnomads.com/api/exposed_jobs/", timeout=20)
+        resp.raise_for_status()
+        for item in resp.json()[:limit]:
+            title = item.get("title", "")
+            company = item.get("company_name", "")
+            desc = strip_html(item.get("description", ""))
+            if not matches_preferences(title, desc):
+                continue
+            for email in extract_emails(desc):
+                jobs.append(
+                    {
+                        "email": email,
+                        "company": company,
+                        "role": title,
+                        "track": "",
+                        "hiring_manager": "",
+                        "custom_note": f"Found via Working Nomads ({item.get('url', '')}).",
+                        "job_description": desc[:2500],
+                    }
+                )
+    except Exception as exc:
+        print(f"[WARN] Working Nomads fetch failed: {exc}")
+    return jobs
+
+
+def fetch_rss_jobs(feed_url: str, source_name: str, limit: int = 40) -> list[dict[str, str]]:
+    """Fetch jobs from a public RSS/Atom XML feed (e.g., We Work Remotely, Python.org)."""
+    import xml.etree.ElementTree as ET
+
+    jobs: list[dict[str, str]] = []
+    try:
+        resp = requests.get(
+            feed_url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; JobSeekerBot/1.0)"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        root = ET.fromstring(resp.text)
+        for item in root.findall(".//item")[:limit]:
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            desc = strip_html(item.findtext("description") or "")
+            if not matches_preferences(title, desc):
+                continue
+            for email in extract_emails(desc):
+                parts = [p.strip() for p in re.split(r"\s+[-|–|:]\s+", title) if p.strip()]
+                company = parts[0][:60] if len(parts) > 1 else source_name
+                role = parts[1][:80] if len(parts) > 1 else title[:80]
+                jobs.append(
+                    {
+                        "email": email,
+                        "company": company,
+                        "role": role,
+                        "track": "",
+                        "hiring_manager": "",
+                        "custom_note": f"Found via {source_name} ({link}).",
+                        "job_description": desc[:2500],
+                    }
+                )
+    except Exception as exc:
+        print(f"[WARN] {source_name} RSS fetch failed: {exc}")
+    return jobs
+
+
 def _clean_role_and_company(title: str, snippet: str, link: str) -> tuple[str, str]:
     """Use Groq (if configured) or title heuristics to extract clean (role, company) from a search result."""
     generic_key = os.environ.get("API_KEY", "").strip()
@@ -170,12 +311,13 @@ def fetch_serper_jobs(api_key: str) -> list[dict[str, str]]:
     jobs: list[dict[str, str]] = []
     queries = [
         'Python Django FastAPI hiring "@gmail.com" OR "careers@" OR "hr@" India remote',
-        'React Next.js TypeScript Full Stack Developer hiring "@gmail.com" OR "careers@" OR "hr@"',
-        'AI Engineer OR LLM Engineer Python hiring "@gmail.com" OR "careers@" OR "hr@" OR "jobs@"',
-        'site:linkedin.com/posts Python Django FastAPI hiring "send resume" OR "share your CV" "@"',
-        'site:linkedin.com/posts React Next.js Full Stack hiring "send resume" OR "apply" "@"',
-        'site:wellfound.com OR site:cutshort.io OR site:naukri.com OR site:indeed.com Python React hiring "@"',
-        'startup hiring "Full Stack" OR "Python" OR "Next.js" "careers@" OR "jobs@" India',
+        'MERN OR "Node.js" OR React OR "Next.js" Full Stack Developer hiring "@gmail.com" OR "careers@" OR "hr@"',
+        'AI Engineer OR LLM Engineer OR "Forward Deployed Engineer" hiring "@gmail.com" OR "careers@" OR "hr@" OR "jobs@"',
+        'site:linkedin.com/posts Python Django FastAPI MERN React hiring "send resume" OR "share your CV" "@"',
+        '(site:infopark.in OR site:technopark.org OR site:cyberparkkerala.org) (Python OR Django OR React OR MERN OR "Full Stack") "@"',
+        '(site:instahyre.com OR site:hirist.tech OR site:foundit.in OR site:internshala.com OR site:hirect.in OR site:wafynet.com) (Python OR MERN OR React OR Node) "@"',
+        '(site:wellfound.com OR site:cutshort.io OR site:naukri.com OR site:indeed.com OR site:jobgether.com OR site:arc.dev OR site:remoterocketship.com OR site:ycombinator.com/jobs OR site:djangojobs.net) (Python OR Django OR React OR MERN) "@"',
+        'startup hiring "Full Stack" OR "MERN" OR "Python" OR "Next.js" "careers@" OR "jobs@" India',
     ]
     for query in queries:
         try:
@@ -334,6 +476,11 @@ def discover_and_save(jobs_csv: Path, env_file: Path | None = None) -> int:
     candidates: list[dict[str, str]] = []
     candidates.extend(fetch_remotive_jobs())
     candidates.extend(fetch_arbeitnow_jobs())
+    candidates.extend(fetch_remoteok_jobs())
+    candidates.extend(fetch_himalayas_jobs())
+    candidates.extend(fetch_workingnomads_jobs())
+    candidates.extend(fetch_rss_jobs("https://weworkremotely.com/categories/remote-programming-jobs.rss", "We Work Remotely"))
+    candidates.extend(fetch_rss_jobs("https://www.python.org/jobs/feed/rss/", "Python.org"))
 
     serper_key = os.environ.get("SERPER_API_KEY", "").strip()
     if serper_key:

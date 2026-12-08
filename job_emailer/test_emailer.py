@@ -20,6 +20,8 @@ class TestTemplates(unittest.TestCase):
         self.assertEqual(infer_track("Python Backend Developer"), "backend")
         self.assertEqual(infer_track("Senior React Frontend Engineer"), "frontend")
         self.assertEqual(infer_track("AI / LLM Engineer"), "ai")
+        self.assertEqual(infer_track("MERN Stack Developer"), "mern")
+        self.assertEqual(infer_track("Forward Deployed Engineer"), "forward_deployed")
         self.assertEqual(infer_track("Software Engineer"), "fullstack")
 
     def test_build_email_content_includes_profile_and_role(self):

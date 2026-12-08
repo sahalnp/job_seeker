@@ -78,6 +78,108 @@ BASE_CV_DATA: dict[str, Any] = {
 }
 
 
+MERN_CV_DATA: dict[str, Any] = {
+    "name": "Muhammed Sahal",
+    "contact_line": "8921018932 • npmuhammedsahal@gmail.com • Kannur, Kerala, India",
+    "links_line": "linkedin.com/in/muhammed-sahal • github.com/sahalnp",
+    "summary": (
+        "Full-stack engineer with 2+ years of production experience building and shipping MERN stack applications "
+        "(MongoDB, Express.js, React, Node.js) end to end, from database to UI, with Next.js and TypeScript. "
+        "Delivers real-time systems, KPI dashboards, and AI-powered CRM platforms. Owns deployment and production "
+        "reliability: Docker, AWS, and monitoring. Experienced with MongoDB, PostgreSQL, and LLM integrations. "
+        "Works directly with stakeholders to decide what to build and makes pragmatic architecture decisions."
+    ),
+    "experience": {
+        "title": "MERN Stack Developer | GINGR Technologies",
+        "dates": "Aug 2024 – Current",
+        "bullets": [
+            "Built and maintained real-time POS dashboards for sales tracking, inventory monitoring, and business analytics, improving dashboard response time by 25%.",
+            "Developed RESTful APIs with Node.js and Express for KPI tracking and operational reporting, reducing API latency by 30% through query optimization.",
+            "Implemented JWT authentication and role-based access control (RBAC) to secure APIs and separate permissions across admins, managers, and staff.",
+            "Supported POS systems handling 100+ daily transactions with stable performance and reliable real-time updates.",
+            "Refactored existing modules for maintainability and scalability, collaborating with cross-functional teams to ship production-ready features.",
+        ],
+    },
+    "projects": [
+        {
+            "name": "Performance Monitoring & Analytics System",
+            "bullets": [
+                "Developed a backend system for staff performance and project KPI analytics with real-time visualization dashboards.",
+                "Built secure role-based access for managers and employees with optimized database queries for faster report generation.",
+            ],
+            "tech": "Node.js • Express.js • React.js • PostgreSQL • Socket.IO • JWT",
+        },
+        {
+            "name": "CRM with AI-Based WhatsApp & Instagram Auto-Reply",
+            "bullets": [
+                "Built a full-featured CRM platform to manage customer interactions across WhatsApp and Instagram from a single centralized dashboard.",
+                "Integrated an AI-powered auto-reply system that responds to incoming messages based on conversation context and customer data.",
+                "Implemented real-time message synchronization using Socket.IO, enabling instant updates across all connected agents.",
+                "Designed role-based access control for sales agents and admins, with conversation assignment, tagging, and analytics features.",
+            ],
+            "tech": "Node.js • Express.js • React.js • MongoDB • WhatsApp Business API • Instagram Graph API • AI Integration • Socket.IO",
+        },
+        {
+            "name": "Full Stack Web Platform – sahal-porfolio.vercel.app",
+            "bullets": [
+                "Built a complete web application end to end: Node.js + Express + MongoDB backend, a Next.js SSR frontend, and a data pipeline connecting them — designed, built, and deployed solo on AWS with Docker and S3.",
+            ],
+            "tech": "Node.js • Express.js • MongoDB • Next.js • Docker • AWS (S3)",
+        },
+    ],
+    "skills": {
+        "Languages": "JavaScript (ES6+), TypeScript, SQL",
+        "Frontend": "React.js, Next.js, React Native, Tailwind CSS, Responsive Design, UI/UX Implementation",
+        "Backend": "Node.js, Express.js, RESTful APIs, Socket.IO, Real-Time Communication",
+        "Databases": "MongoDB, PostgreSQL, MySQL, Database Design & Optimization",
+        "AI & Integrations": "AI Integration, Third-Party API Integration, JWT Authentication, Role-Based Access Control (RBAC)",
+        "Cloud & Tools": "AWS, Docker, Vercel, Render, Git, GitHub, Postman, Figma",
+    },
+    "education": {
+        "degree": "B.Tech in Computer Science | Albertian Institute of Science and Technology",
+        "dates": "2022 – 2026",
+    },
+}
+
+
+FORWARD_DEPLOYED_CV_DATA: dict[str, Any] = {
+    "name": "Muhammed Sahal",
+    "contact_line": "8921018932 • npmuhammedsahal@gmail.com • Kannur, Kerala, India (India-based, remote)",
+    "links_line": "linkedin.com/in/muhammed-sahal • github.com/sahalnp • sahal-porfolio.vercel.app",
+    "summary": (
+        "Forward Deployed Engineer with 2+ years of hands-on production experience shipping features end to end, "
+        "from database to UI, on Python backends (Django, FastAPI) with PostgreSQL and React/Next.js frontends. "
+        "Delivers real-time systems, KPI dashboards, and AI-integrated platforms. Comfortable with APIs and SQL, "
+        "debugging production issues, and owning deployment with Docker and AWS. Works directly with stakeholders "
+        "to decide what to build."
+    ),
+    "experience": {
+        "title": "Django Developer | GINGR Technologies",
+        "dates": "Aug 2024 – Present",
+        "bullets": [
+            "Supported live POS systems handling 100+ daily transactions, diagnosing production issues and keeping real-time updates stable for business users.",
+            "Built and maintained Django backends and real-time POS dashboards for sales tracking, inventory monitoring, and business analytics, improving dashboard response time by 25%.",
+            "Developed RESTful APIs for KPI tracking and operational reporting, reducing API latency by 30% through backend optimization and query refinement.",
+            "Implemented JWT authentication and role-based access control (RBAC) to secure APIs and separate permissions across admins, managers, and staff.",
+            "Refactored existing modules for maintainability and scalability, working with cross-functional teams to ship production-ready features.",
+        ],
+    },
+    "projects": BASE_CV_DATA["projects"],
+    "skills": BASE_CV_DATA["skills"],
+    "education": BASE_CV_DATA["education"],
+}
+
+
+def select_base_cv(role: str, job_description: str) -> dict[str, Any]:
+    """Choose the best matching base CV (MERN, Forward Deployed, or Python/Full-Stack) for the role."""
+    haystack = f"{role} {job_description}".lower()
+    if any(k in haystack for k in ("forward deployed", "forward-deployed", "solutions engineer", "deployment engineer")):
+        return FORWARD_DEPLOYED_CV_DATA
+    if any(k in haystack for k in ("mern", "node.js", "nodejs", "express", "mongodb")):
+        return MERN_CV_DATA
+    return BASE_CV_DATA
+
+
 def _tailor_with_openai_compatible(
     job_description: str,
     role: str,
@@ -86,6 +188,7 @@ def _tailor_with_openai_compatible(
     base_url: str,
     model: str,
 ) -> dict[str, Any] | None:
+    base_cv = select_base_cv(role, job_description)
     prompt = (
         "You are tailoring a software engineer's CV to match a specific job description.\n"
         "Keep the exact JSON schema and section order provided. "
@@ -94,7 +197,7 @@ def _tailor_with_openai_compatible(
         "(do not invent fake companies or dates).\n\n"
         f"Target Role: {role} at {company}\n"
         f"Job Description:\n{job_description[:4000]}\n\n"
-        f"Current CV JSON:\n{json.dumps(BASE_CV_DATA)}\n\n"
+        f"Current CV JSON:\n{json.dumps(base_cv)}\n\n"
         "Return ONLY valid JSON matching the exact keys of Current CV JSON."
     )
     resp = requests.post(
@@ -140,7 +243,7 @@ def _tailor_with_gemini(job_description: str, role: str, company: str, api_key: 
 
 def _tailor_deterministic(job_description: str, role: str, company: str) -> dict[str, Any]:
     """Deterministic keyword-based tailoring when no LLM API key is configured."""
-    data = json.loads(json.dumps(BASE_CV_DATA))
+    data = json.loads(json.dumps(select_base_cv(role, job_description)))
     jd = f"{role} {job_description}".lower()
 
     if any(k in jd for k in ("ai", "llm", "chatgpt", "openai", "genai", "langchain")):
