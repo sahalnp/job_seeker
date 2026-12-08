@@ -22,6 +22,7 @@ from emailer import (
     build_message,
     load_env_file,
     resolve_credentials,
+    resolve_report_email,
     send_run_summary_email,
     send_via_gmail,
 )
@@ -436,8 +437,16 @@ def run_outreach(
             print(f"[FAILED] {email} | {company} -> {exc}")
 
     if not dry_run and notify_self:
-        send_run_summary_email(sender, app_password, stats, run_results, summary_prefix="[Company Email Sending]")
-        print(f"[NOTIFY] Company outreach summary sent to {sender}")
+        report_to = resolve_report_email(env_file, fallback=sender)
+        send_run_summary_email(
+            sender,
+            app_password,
+            stats,
+            run_results,
+            summary_prefix="[Company Email Sending]",
+            recipient=report_to,
+        )
+        print(f"[NOTIFY] Company outreach summary sent to {report_to}")
 
     return stats, run_results
 

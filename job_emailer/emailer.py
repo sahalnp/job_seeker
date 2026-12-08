@@ -64,6 +64,16 @@ def resolve_credentials(env_file: Path | None = None) -> tuple[str, str]:
     return gmail, app_password
 
 
+def resolve_report_email(env_file: Path | None = None, fallback: str = "") -> str:
+    """Return REPORT_EMAIL from .env if set, otherwise fallback to sender email."""
+    if env_file:
+        load_env_file(env_file)
+    else:
+        load_env_file(DEFAULT_LOCAL_ENV)
+        load_env_file(DEFAULT_BACKEND_ENV)
+    return os.environ.get("REPORT_EMAIL", "").strip() or fallback
+
+
 def load_sent_keys(log_path: Path) -> set[tuple[str, str]]:
     """Return set of (recipient_email, role) already sent."""
     if not log_path.exists():
@@ -237,12 +247,14 @@ def send_run_summary_email(
     stats: dict[str, int],
     run_results: list[dict[str, str]],
     summary_prefix: str = "[Job Emailer Summary]",
+    recipient: str | None = None,
 ) -> None:
-    """Send an HTML-table summary notification email to the user's own Gmail after a run."""
+    """Send an HTML-table summary notification email to REPORT_EMAIL (or sender) after a run."""
     ts = datetime.now(timezone.utc).isoformat()
+    target_email = (recipient or "").strip() or sender
     msg = EmailMessage()
     msg["From"] = sender
-    msg["To"] = sender
+    msg["To"] = target_email
     msg["Subject"] = (
         f"{summary_prefix} Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}"
     )
@@ -328,8 +340,9 @@ def main() -> None:
     print("\nSummary:", stats)
     if args.send and args.notify_self:
         sender, app_password = resolve_credentials(args.env)
-        send_run_summary_email(sender, app_password, stats, run_results)
-        print(f"[NOTIFY] Summary email sent to {sender}")
+        report_to = resolve_report_email(args.env, fallback=sender)
+        send_run_summary_email(sender, app_password, stats, run_results, recipient=report_to)
+        print(f"[NOTIFY] Summary email sent to {report_to}")
 
 
 if __name__ == "__main__":

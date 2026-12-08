@@ -156,15 +156,18 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
     def test_summary_email_renders_html_table(self):
         with patch.object(emailer, "send_via_gmail") as mock_send:
             emailer.send_run_summary_email(
-                sender="me@gmail.com",
+                sender="sender@gmail.com",
                 app_password="pass",
                 stats={"sent": 1, "skipped": 0, "failed": 0},
                 run_results=[
                     {"status": "SENT", "company": "Acme", "role": "MERN Dev", "email": "hr@acme.com", "cv": "cv.pdf", "error": ""}
                 ],
+                recipient="report@gmail.com",
             )
             self.assertEqual(mock_send.call_count, 1)
             msg = mock_send.call_args.kwargs["msg"]
+            self.assertEqual(msg["From"], "sender@gmail.com")
+            self.assertEqual(msg["To"], "report@gmail.com")
             html_part = msg.get_body(preferencelist=("html",))
             self.assertIsNotNone(html_part)
             html_content = html_part.get_content()
