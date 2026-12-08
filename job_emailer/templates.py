@@ -132,7 +132,10 @@ def build_email_content(
     subject = tpl.subject.format(role=role, company=company)
     greeting = f"Dear {hiring_manager.strip()}," if hiring_manager.strip() else f"Dear {company} Hiring Team,"
     intro = tpl.intro.format(role=role, company=company)
-    note_block = f"\n{custom_note.strip()}\n" if custom_note.strip() else ""
+    cleaned_note = custom_note.strip()
+    if cleaned_note.lower().startswith("found via "):
+        cleaned_note = ""
+    note_block = f"\n{cleaned_note}\n" if cleaned_note else ""
 
     body = (
         f"{greeting}\n\n"

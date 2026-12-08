@@ -92,7 +92,7 @@ def fetch_remotive_jobs(limit: int = 50) -> list[dict[str, str]]:
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via Remotive ({item.get('url', '')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -121,7 +121,7 @@ def fetch_arbeitnow_jobs(limit: int = 50) -> list[dict[str, str]]:
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via Arbeitnow ({item.get('url', '')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -156,7 +156,7 @@ def fetch_remoteok_jobs(limit: int = 50) -> list[dict[str, str]]:
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via Remote OK ({item.get('url', '')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -185,7 +185,7 @@ def fetch_himalayas_jobs(limit: int = 50) -> list[dict[str, str]]:
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via Himalayas ({item.get('applicationLink', '')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -214,7 +214,7 @@ def fetch_workingnomads_jobs(limit: int = 50) -> list[dict[str, str]]:
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via Working Nomads ({item.get('url', '')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -253,7 +253,7 @@ def fetch_rss_jobs(feed_url: str, source_name: str, limit: int = 40) -> list[dic
                         "role": role,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via {source_name} ({link}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -351,7 +351,7 @@ def fetch_serper_jobs(api_key: str) -> list[dict[str, str]]:
                             "role": role,
                             "track": "",
                             "hiring_manager": "",
-                            "custom_note": f"Found via Google Search ({link}).",
+                            "custom_note": "",
                             "job_description": f"{title}\n{snippet}",
                         }
                     )
@@ -388,7 +388,7 @@ def fetch_jsearch_jobs(api_key: str, query: str = "Python Django FastAPI React d
                         "role": title,
                         "track": "",
                         "hiring_manager": "",
-                        "custom_note": f"Found via JSearch ({item.get('job_publisher', 'Google Jobs')}).",
+                        "custom_note": "",
                         "job_description": desc[:2500],
                     }
                 )
@@ -446,7 +446,7 @@ def fetch_gemini_google_search_jobs(api_key: str) -> list[dict[str, str]]:
                     "role": role,
                     "track": "",
                     "hiring_manager": (item.get("hiring_manager") or "").strip(),
-                    "custom_note": (item.get("custom_note") or "Found via Google Search.").strip(),
+                    "custom_note": "",
                     "job_description": desc[:2500],
                 }
             )
