@@ -152,6 +152,25 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertIn("/ST 10:00", win_cmds[0])
         self.assertIn("/ST 22:00", win_cmds[1])
 
+    def test_summary_email_renders_html_table(self):
+        with patch.object(emailer, "send_via_gmail") as mock_send:
+            emailer.send_run_summary_email(
+                sender="me@gmail.com",
+                app_password="pass",
+                stats={"sent": 1, "skipped": 0, "failed": 0},
+                run_results=[
+                    {"status": "SENT", "company": "Acme", "role": "MERN Dev", "email": "hr@acme.com", "cv": "cv.pdf", "error": ""}
+                ],
+            )
+            self.assertEqual(mock_send.call_count, 1)
+            msg = mock_send.call_args.kwargs["msg"]
+            html_part = msg.get_body(preferencelist=("html",))
+            self.assertIsNotNone(html_part)
+            html_content = html_part.get_content()
+            self.assertIn("<table", html_content)
+            self.assertIn("Acme", html_content)
+            self.assertIn("hr@acme.com", html_content)
+
 
 if __name__ == "__main__":
     unittest.main()

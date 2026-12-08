@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html
 import os
 import smtplib
 import ssl
@@ -151,7 +152,7 @@ def process_applications(
 
     sent_keys = set() if force else load_sent_keys(log_path)
     stats = {"sent": 0, "skipped": 0, "failed": 0, "previewed": 0}
-    run_results: list[str] = []
+    run_results: list[dict[str, str]] = []
 
     with jobs_csv.open("r", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -213,14 +214,18 @@ def process_applications(
             append_sent_log(log_path, recipient, company, role, subject, status="sent")
             sent_keys.add(key)
             stats["sent"] += 1
-            run_results.append(f"[SENT] {company} | {role} -> {recipient} (CV: {attachment_cv.name})")
+            run_results.append(
+                {"status": "SENT", "company": company, "role": role, "email": recipient, "cv": attachment_cv.name, "error": ""}
+            )
             print(f"[SENT] {recipient} | {company} | {role}")
             if delay_seconds > 0 and idx < len(rows) - 1:
                 time.sleep(delay_seconds)
         except Exception as exc:
             append_sent_log(log_path, recipient, company, role, subject, status="failed", error=str(exc))
             stats["failed"] += 1
-            run_results.append(f"[FAILED] {company} | {role} -> {recipient} ({exc})")
+            run_results.append(
+                {"status": "FAILED", "company": company, "role": role, "email": recipient, "cv": attachment_cv.name, "error": str(exc)}
+            )
             print(f"[FAILED] {recipient} | {company} | {role} -> {exc}")
 
     return stats, run_results
@@ -230,24 +235,67 @@ def send_run_summary_email(
     sender: str,
     app_password: str,
     stats: dict[str, int],
-    run_results: list[str],
+    run_results: list[dict[str, str]],
 ) -> None:
-    """Send a summary notification email to the user's own Gmail after a run."""
+    """Send an HTML-table summary notification email to the user's own Gmail after a run."""
+    ts = datetime.now(timezone.utc).isoformat()
     msg = EmailMessage()
     msg["From"] = sender
     msg["To"] = sender
     msg["Subject"] = (
         f"[Job Emailer Summary] Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}"
     )
-    details = "\n".join(run_results) if run_results else "No new applications were sent in this run."
+
+    plain_rows = [
+        f"[{r['status']}] {r['company']} | {r['role']} -> {r['email']} (CV: {r['cv']})"
+        + (f" ({r['error']})" if r.get("error") else "")
+        for r in run_results
+    ]
+    details_txt = "\n".join(plain_rows) if plain_rows else "No new applications were sent in this run."
     msg.set_content(
         f"Automated Job Application Run Summary\n"
-        f"Timestamp (UTC): {datetime.now(timezone.utc).isoformat()}\n\n"
-        f"Sent: {stats['sent']}\n"
-        f"Skipped (duplicates): {stats['skipped']}\n"
-        f"Failed: {stats['failed']}\n\n"
-        f"Details:\n{details}\n"
+        f"Timestamp (UTC): {ts}\n\n"
+        f"Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}\n\n"
+        f"{details_txt}\n"
     )
+
+    esc = html.escape
+    if run_results:
+        table_rows = "\n".join(
+            f"<tr>"
+            f"<td style='padding:6px 10px;border:1px solid #ddd;font-weight:bold;color:{'#15803d' if r['status']=='SENT' else '#b91c1c'};'>{esc(r['status'])}</td>"
+            f"<td style='padding:6px 10px;border:1px solid #ddd;'>{esc(r['company'])}</td>"
+            f"<td style='padding:6px 10px;border:1px solid #ddd;'>{esc(r['role'])}</td>"
+            f"<td style='padding:6px 10px;border:1px solid #ddd;'>{esc(r['email'])}</td>"
+            f"<td style='padding:6px 10px;border:1px solid #ddd;'>{esc(r['cv'])}</td>"
+            f"</tr>"
+            for r in run_results
+        )
+        table_html = (
+            "<table style='border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:13px;'>"
+            "<thead><tr style='background:#0f172a;color:#fff;text-align:left;'>"
+            "<th style='padding:8px 10px;border:1px solid #ddd;'>Status</th>"
+            "<th style='padding:8px 10px;border:1px solid #ddd;'>Company</th>"
+            "<th style='padding:8px 10px;border:1px solid #ddd;'>Role</th>"
+            "<th style='padding:8px 10px;border:1px solid #ddd;'>Recipient Email</th>"
+            "<th style='padding:8px 10px;border:1px solid #ddd;'>Tailored CV</th>"
+            "</tr></thead>"
+            f"<tbody>{table_rows}</tbody></table>"
+        )
+    else:
+        table_html = "<p>No new applications were sent in this run.</p>"
+
+    html_body = (
+        "<html><body style='font-family:Arial,sans-serif;color:#111;'>"
+        "<h2 style='margin-bottom:4px;'>Automated Job Application Run Summary</h2>"
+        f"<p style='color:#555;margin-top:0;'>Timestamp (UTC): {esc(ts)}</p>"
+        f"<p><strong>Sent:</strong> {stats['sent']} &nbsp;|&nbsp; "
+        f"<strong>Skipped:</strong> {stats['skipped']} &nbsp;|&nbsp; "
+        f"<strong>Failed:</strong> {stats['failed']}</p>"
+        f"{table_html}"
+        "</body></html>"
+    )
+    msg.add_alternative(html_body, subtype="html")
     send_via_gmail(sender=sender, app_password=app_password, msg=msg)
 
 
