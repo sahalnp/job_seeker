@@ -2,6 +2,7 @@
 **/.env
 job_emailer/generated_cvs/
 job_emailer/cron.log
+job_emailer/company_cron.log
 job_emailer/__pycache__/
 **/__pycache__/
 *.pyc

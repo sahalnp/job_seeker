@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import company_outreach
 import cv_generator
 import emailer
 import job_finder
@@ -170,6 +171,16 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
             self.assertIn("<table", html_content)
             self.assertIn("Acme", html_content)
             self.assertIn("hr@acme.com", html_content)
+
+    def test_pick_best_company_email(self):
+        emails = ["sales@other.com", "info@acme.in", "careers@acme.in"]
+        self.assertEqual(company_outreach._pick_best_email(emails, "acme.in"), "careers@acme.in")
+
+    def test_build_company_email_mentions_python_and_company(self):
+        subj, body = company_outreach.build_company_email("TechNova")
+        self.assertIn("Python", subj)
+        self.assertIn("TechNova", subj)
+        self.assertIn("Dear TechNova Team,", body)
 
 
 if __name__ == "__main__":
