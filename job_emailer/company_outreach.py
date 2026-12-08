@@ -7,6 +7,7 @@ import csv
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -121,13 +122,13 @@ def inspect_company_website(url: str, hunter_key: str = "") -> tuple[str, str]:
     found_emails: list[str] = []
     texts: list[str] = []
 
-    for path in ("", "/careers", "/jobs", "/contact", "/about"):
+    for path in ("", "/careers", "/contact"):
         target = url if path == "" else f"{base}{path}"
         try:
             resp = requests.get(
                 target,
                 headers={"User-Agent": "Mozilla/5.0 (compatible; JobSeekerBot/1.0)"},
-                timeout=10,
+                timeout=5,
             )
             if not resp.ok or "text/html" not in resp.headers.get("Content-Type", ""):
                 continue
@@ -139,6 +140,8 @@ def inspect_company_website(url: str, hunter_key: str = "") -> tuple[str, str]:
             found_emails.extend(extract_emails(page_text))
             if len(texts) < 2 and page_text:
                 texts.append(page_text[:1500])
+            if any(p in em for em in found_emails for p in ("careers@", "hr@", "jobs@")) and texts:
+                break
         except Exception:
             continue
 
@@ -151,14 +154,14 @@ def inspect_company_website(url: str, hunter_key: str = "") -> tuple[str, str]:
     return best_email, summary
 
 
-def _extract_company_links_from_directory(url: str, limit: int = 15) -> list[str]:
+def _extract_company_links_from_directory(url: str, limit: int = 8) -> list[str]:
     """Extract outbound company website URLs from a directory/IT-park listing page."""
     links: list[str] = []
     try:
         resp = requests.get(
             url,
             headers={"User-Agent": "Mozilla/5.0 (compatible; JobSeekerBot/1.0)"},
-            timeout=12,
+            timeout=6,
         )
         if not resp.ok or "text/html" not in resp.headers.get("Content-Type", ""):
             return links
@@ -197,6 +200,7 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
     companies: list[dict[str, str]] = []
     seen_domains: set[str] = set()
     hunter_key = os.environ.get("HUNTER_API_KEY", "").strip()
+    pending_targets: list[tuple[str, str, str, list[str], str]] = []
 
     for query in queries:
         for page in (1, 2):
@@ -205,7 +209,7 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
                     "https://google.serper.dev/search",
                     headers={"X-API-KEY": serper_key, "Content-Type": "application/json"},
                     json={"q": query, "num": 10, "page": page},
-                    timeout=20,
+                    timeout=15,
                 )
                 resp.raise_for_status()
                 for item in resp.json().get("organic", []):
@@ -216,44 +220,45 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
                     if not domain:
                         continue
 
-                    candidate_urls: list[tuple[str, str, str]] = []
                     if _is_directory_domain(domain):
                         for ext_url in _extract_company_links_from_directory(link):
                             ext_dom = _domain_of(ext_url)
                             if ext_dom and ext_dom not in seen_domains:
-                                candidate_urls.append((ext_url, ext_dom, ext_dom.split(".")[0].title()))
+                                seen_domains.add(ext_dom)
+                                pending_targets.append((ext_url, ext_dom, ext_dom.split(".")[0].title(), [], ""))
                     elif domain not in seen_domains:
+                        seen_domains.add(domain)
                         clean_name = re.split(r"\s+[-|–|:]\s+", title)[0].strip()[:60] or domain
-                        candidate_urls.append((link, domain, clean_name))
-
-                    for target_url, target_dom, company_name in candidate_urls:
-                        if target_dom in seen_domains:
-                            continue
-                        seen_domains.add(target_dom)
-
-                        emails = extract_emails(f"{title} {snippet}") if target_url == link else []
-                        email = _pick_best_email([e for e in emails if not _is_directory_domain(e.split("@")[-1])], target_dom)
-                        site_summary = f"{title}\n{snippet}" if target_url == link else ""
-
-                        site_email, scraped_text = inspect_company_website(target_url, hunter_key=hunter_key)
-                        if site_email and not _is_directory_domain(site_email.split("@")[-1]):
-                            email = site_email
-                        if scraped_text:
-                            site_summary = f"{site_summary}\n{scraped_text}".strip()
-
-                        if not email:
-                            continue
-
-                        companies.append(
-                            {
-                                "email": email,
-                                "company": company_name,
-                                "website": target_url,
-                                "company_summary": site_summary[:2500],
-                            }
-                        )
+                        snippet_emails = extract_emails(f"{title} {snippet}")
+                        pending_targets.append((link, domain, clean_name, snippet_emails, f"{title}\n{snippet}"))
             except Exception as exc:
                 print(f"[WARN] Company search failed (page {page}): {exc}")
+
+    def _process_target(target: tuple[str, str, str, list[str], str]) -> dict[str, str] | None:
+        target_url, target_dom, company_name, snippet_emails, base_summary = target
+        email = _pick_best_email(
+            [e for e in snippet_emails if not _is_directory_domain(e.split("@")[-1])],
+            target_dom,
+        )
+        site_email, scraped_text = inspect_company_website(target_url, hunter_key=hunter_key)
+        if site_email and not _is_directory_domain(site_email.split("@")[-1]):
+            email = site_email
+        if not email:
+            return None
+        site_summary = f"{base_summary}\n{scraped_text}".strip() if scraped_text else base_summary
+        return {
+            "email": email,
+            "company": company_name,
+            "website": target_url,
+            "company_summary": site_summary[:2500],
+        }
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        futures = [pool.submit(_process_target, t) for t in pending_targets[:40]]
+        for fut in as_completed(futures):
+            res = fut.result()
+            if res:
+                companies.append(res)
     return companies
 
 
