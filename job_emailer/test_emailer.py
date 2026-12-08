@@ -138,7 +138,7 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertLess(html_doc.index("Technical Skills"), html_doc.index("Education"))
 
     def test_extract_emails_filters_noreply(self):
-        text = "Apply to careers@acme.io or noreply@acme.io. Image logo@2x.png"
+        text = "Apply to careers@acme.io or noreply@acme.io or hariraja....@gmail.com. Image logo@2x.png"
         self.assertEqual(job_finder.extract_emails(text), ["careers@acme.io"])
 
     def test_cross_platform_schedule_commands(self):

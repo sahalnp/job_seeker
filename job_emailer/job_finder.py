@@ -54,6 +54,8 @@ def extract_emails(text: str) -> list[str]:
     found: list[str] = []
     for email in EMAIL_RE.findall(text or ""):
         lower = email.lower()
+        if ".." in lower or lower.startswith(".") or "@." in lower:
+            continue
         if any(lower.startswith(prefix) for prefix in IGNORED_EMAIL_PREFIXES):
             continue
         if lower.endswith((".png", ".jpg", ".jpeg", ".svg", ".webp")):
@@ -320,43 +322,46 @@ def fetch_serper_jobs(api_key: str) -> list[dict[str, str]]:
         'startup hiring "Full Stack" OR "MERN" OR "Python" OR "Next.js" "careers@" OR "jobs@" India',
     ]
     for query in queries:
-        try:
-            resp = requests.post(
-                "https://google.serper.dev/search",
-                headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
-                json={"q": query, "num": 10},
-                timeout=20,
-            )
-            resp.raise_for_status()
-            for item in resp.json().get("organic", []):
-                title = item.get("title", "")
-                snippet = item.get("snippet", "")
-                link = item.get("link", "")
-                combined = f"{title} {snippet}"
-                lower_combined = combined.lower()
-                if any(
-                    noise in lower_combined
-                    for noise in ("[for hire]", "for hire", "actively looking", "open to work", "available immediately")
-                ):
-                    continue
-                emails = extract_emails(combined)
-                if not emails:
-                    continue
-                role, company = _clean_role_and_company(title, snippet, link)
-                for email in emails:
-                    jobs.append(
-                        {
-                            "email": email,
-                            "company": company,
-                            "role": role,
-                            "track": "",
-                            "hiring_manager": "",
-                            "custom_note": "",
-                            "job_description": f"{title}\n{snippet}",
-                        }
-                    )
-        except Exception as exc:
-            print(f"[WARN] Serper query failed: {exc}")
+        for page in (1, 2):
+            try:
+                resp = requests.post(
+                    "https://google.serper.dev/search",
+                    headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
+                    json={"q": query, "num": 10, "page": page, "tbs": "qdr:w"},
+                    timeout=20,
+                )
+                resp.raise_for_status()
+                for item in resp.json().get("organic", []):
+                    title = item.get("title", "")
+                    snippet = item.get("snippet", "")
+                    link = item.get("link", "")
+                    combined = f"{title} {snippet}"
+                    lower_combined = combined.lower()
+                    if any(
+                        noise in lower_combined
+                        for noise in ("[for hire]", "for hire", "actively looking", "open to work", "available immediately")
+                    ):
+                        continue
+                    if not matches_preferences(title, snippet):
+                        continue
+                    emails = extract_emails(combined)
+                    if not emails:
+                        continue
+                    role, company = _clean_role_and_company(title, snippet, link)
+                    for email in emails:
+                        jobs.append(
+                            {
+                                "email": email,
+                                "company": company,
+                                "role": role,
+                                "track": "",
+                                "hiring_manager": "",
+                                "custom_note": "",
+                                "job_description": f"{title}\n{snippet}",
+                            }
+                        )
+            except Exception as exc:
+                print(f"[WARN] Serper query failed (page {page}): {exc}")
     return jobs
 
 
