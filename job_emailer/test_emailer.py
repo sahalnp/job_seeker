@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import company_outreach
 import cv_generator
 import emailer
+import freelance_outreach
 import job_finder
 import setup_schedule
 from templates import build_email_content, infer_track
@@ -184,6 +185,12 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertIn("Python", subj)
         self.assertIn("TechNova", subj)
         self.assertIn("Dear TechNova Team,", body)
+
+    def test_build_freelance_email_includes_portfolio_and_project(self):
+        subj, body = freelance_outreach.build_freelance_email("Bloom Retail", "Custom E-commerce Website")
+        self.assertIn("Custom E-commerce Website", subj)
+        self.assertIn("Bloom Retail", body)
+        self.assertIn("sahal-porfolio.vercel.app", body)
 
 
 if __name__ == "__main__":
