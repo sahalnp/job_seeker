@@ -4,6 +4,7 @@ job_emailer/generated_cvs/
 job_emailer/cron.log
 job_emailer/company_cron.log
 job_emailer/freelance_cron.log
+job_emailer/non_website_cron.log
 job_emailer/__pycache__/
 **/__pycache__/
 *.pyc

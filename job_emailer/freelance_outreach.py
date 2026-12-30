@@ -7,16 +7,14 @@ import csv
 import os
 import re
 import time
+from email.message import EmailMessage
 from pathlib import Path
 
 import requests
 
-from cv_generator import generate_tailored_cv
 from emailer import (
     DEFAULT_BACKEND_ENV,
-    DEFAULT_GENERATED_CVS_DIR,
     DEFAULT_LOCAL_ENV,
-    build_message,
     load_env_file,
     resolve_credentials,
     resolve_report_email,
@@ -146,12 +144,10 @@ def build_freelance_email(client: str, project: str) -> tuple[str, str]:
         f"- Built custom AI-powered CRM & automation platforms (FastAPI/Node.js, Next.js, PostgreSQL/MongoDB, AWS).\n"
         f"- Built full-stack food delivery & real-time tracking apps (React Native, Django, Socket.IO).\n"
         f"- Built real-time KPI & analytics dashboards with secure authentication and fast deployment.\n\n"
-        f"You can view my portfolio and work here:\n"
+        f"You can view my portfolio and profile here:\n"
         f"- Portfolio: https://sahal-porfolio.vercel.app\n"
-        f"- GitHub: https://github.com/sahalnp\n"
         f"- LinkedIn: https://linkedin.com/in/muhammed-sahal\n\n"
-        f"I have attached my tailored profile/CV for your review. Let me know if you'd like to hop on a quick call "
-        f"to discuss your requirements and timeline.\n\n"
+        f"Let me know if you'd like to hop on a quick call to discuss your requirements and timeline.\n\n"
         f"Best regards,\n"
         f"Muhammed Sahal\n"
         f"8921018932 | npmuhammedsahal@gmail.com"
@@ -248,20 +244,18 @@ def run_freelance_outreach(
             continue
 
         subject, body = build_freelance_email(client, project)
-        cv_pdf = generate_tailored_cv(
-            job_description=f"Project: {project}\n{desc}",
-            role=project,
-            company=client,
-            output_dir=DEFAULT_GENERATED_CVS_DIR,
-        )
 
         if dry_run:
-            print(f"[DRY RUN] To: {email} | Client: {client} | Project: {project} | CV: {cv_pdf.name}")
+            print(f"[DRY RUN] To: {email} | Client: {client} | Project: {project} | No CV (Portfolio & LinkedIn only)")
             stats["previewed"] += 1
             continue
 
         try:
-            msg = build_message(sender=sender, recipient=email, subject=subject, body=body, cv_path=cv_pdf)
+            msg = EmailMessage()
+            msg["From"] = sender
+            msg["To"] = email
+            msg["Subject"] = subject
+            msg.set_content(body)
             send_via_gmail(sender=sender, app_password=app_password, msg=msg)
             append_freelance_log(log_path, email, client, project, status="sent")
             sent_emails.add(email.lower())
@@ -272,7 +266,7 @@ def run_freelance_outreach(
                     "company": client,
                     "role": project,
                     "email": email,
-                    "cv": cv_pdf.name,
+                    "cv": "Portfolio & LinkedIn only",
                     "error": "",
                 }
             )
@@ -288,7 +282,7 @@ def run_freelance_outreach(
                     "company": client,
                     "role": project,
                     "email": email,
-                    "cv": cv_pdf.name,
+                    "cv": "Portfolio & LinkedIn only",
                     "error": str(exc),
                 }
             )

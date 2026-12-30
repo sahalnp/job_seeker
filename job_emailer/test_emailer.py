@@ -13,6 +13,7 @@ import cv_generator
 import emailer
 import freelance_outreach
 import job_finder
+import non_website_business_outreach
 import setup_schedule
 from templates import build_email_content, infer_track
 
@@ -191,6 +192,21 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertIn("Custom E-commerce Website", subj)
         self.assertIn("Bloom Retail", body)
         self.assertIn("sahal-porfolio.vercel.app", body)
+        self.assertIn("linkedin.com/in/muhammed-sahal", body)
+        self.assertNotIn("github.com", body)
+
+    def test_non_website_business_detection_and_pitch(self):
+        self.assertTrue(non_website_business_outreach._is_non_website(""))
+        self.assertTrue(non_website_business_outreach._is_non_website("https://instagram.com/myshop"))
+        self.assertFalse(non_website_business_outreach._is_non_website("https://myshop.com"))
+
+        subj, body = non_website_business_outreach.build_non_website_email("Al Noor Boutique", "Boutique")
+        self.assertIn("AI", subj)
+        self.assertIn("Al Noor Boutique", body)
+        self.assertIn("AI Integrations", body)
+        self.assertIn("sahal-porfolio.vercel.app", body)
+        self.assertIn("linkedin.com/in/muhammed-sahal", body)
+        self.assertNotIn("github.com", body)
 
 
 if __name__ == "__main__":
