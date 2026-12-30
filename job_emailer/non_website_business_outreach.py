@@ -30,19 +30,62 @@ DEFAULT_NON_WEB_LOG = BASE_DIR / "non_website_sent_log.csv"
 
 SOCIAL_ONLY_DOMAINS = ("facebook.com", "instagram.com", "wa.me", "whatsapp.com", "linktr.ee", "justdial.com")
 
-MAP_QUERIES = [
-    "boutique shop Kochi India",
-    "dental clinic Bengaluru India",
-    "restaurant cafe Dubai UAE",
-    "real estate agency London UK",
-    "fitness gym Singapore",
-    "beauty salon Mumbai India",
-    "clothing store Toronto Canada",
-    "bakery cafe Sydney Australia",
-    "furniture shop Hyderabad India",
-    "car detailing shop Austin USA",
-    "jewellery shop Kozhikode India",
-    "travel agency Doha Qatar",
+BUSINESS_TYPES = [
+    "boutique shop",
+    "dental clinic",
+    "restaurant cafe",
+    "real estate agency",
+    "fitness gym",
+    "beauty salon",
+    "clothing store",
+    "bakery cafe",
+    "furniture shop",
+    "car detailing shop",
+    "jewellery shop",
+    "travel agency",
+    "pet grooming",
+    "interior design studio",
+    "electronics store",
+    "hardware store",
+]
+
+GLOBAL_LOCATIONS = [
+    "Kochi India",
+    "Bengaluru India",
+    "Mumbai India",
+    "Hyderabad India",
+    "Kozhikode India",
+    "Chennai India",
+    "Delhi India",
+    "Dubai UAE",
+    "Abu Dhabi UAE",
+    "Riyadh Saudi Arabia",
+    "Doha Qatar",
+    "Muscat Oman",
+    "Kuwait City Kuwait",
+    "Manama Bahrain",
+    "London UK",
+    "Manchester UK",
+    "Berlin Germany",
+    "Paris France",
+    "Amsterdam Netherlands",
+    "Madrid Spain",
+    "Milan Italy",
+    "Dublin Ireland",
+    "New York USA",
+    "Austin USA",
+    "Toronto Canada",
+    "Vancouver Canada",
+    "Sydney Australia",
+    "Melbourne Australia",
+    "Auckland New Zealand",
+    "Singapore",
+    "Kuala Lumpur Malaysia",
+    "Bangkok Thailand",
+    "Jakarta Indonesia",
+    "Johannesburg South Africa",
+    "Nairobi Kenya",
+    "Sao Paulo Brazil",
 ]
 
 PLATFORM_EMAIL_QUERIES = [
@@ -80,13 +123,16 @@ def _find_email_for_place(title: str, address: str, serper_key: str) -> str:
     return ""
 
 
-def discover_non_website_businesses(serper_key: str, maps_sample: int = 4) -> list[dict[str, str]]:
+def discover_non_website_businesses(serper_key: str, maps_sample: int = 5) -> list[dict[str, str]]:
     """Find businesses without websites across countries via Serper Maps and social/directory platforms."""
     businesses: list[dict[str, str]] = []
     seen_emails: set[str] = set()
     no_web_places: list[dict[str, str]] = []
 
-    selected_maps = random.sample(MAP_QUERIES, k=min(maps_sample, len(MAP_QUERIES)))
+    selected_maps = [
+        f"{random.choice(BUSINESS_TYPES)} {loc}"
+        for loc in random.sample(GLOBAL_LOCATIONS, k=min(maps_sample, len(GLOBAL_LOCATIONS)))
+    ]
     for mq in selected_maps:
         try:
             resp = requests.post(
