@@ -13,6 +13,7 @@ from pathlib import Path
 
 import requests
 
+from decorators import log_execution
 from emailer import (
     DEFAULT_BACKEND_ENV,
     DEFAULT_LOCAL_ENV,
@@ -123,6 +124,7 @@ def _find_email_for_place(title: str, address: str, serper_key: str) -> str:
     return ""
 
 
+@log_execution("Non-Website Business Discovery")
 def discover_non_website_businesses(serper_key: str, maps_sample: int = 5) -> list[dict[str, str]]:
     """Find businesses without websites across countries via Serper Maps and social/directory platforms."""
     businesses: list[dict[str, str]] = []

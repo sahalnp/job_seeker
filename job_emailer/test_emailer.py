@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import company_outreach
 import cv_generator
+import decorators
 import emailer
 import freelance_outreach
 import job_finder
@@ -195,6 +196,20 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertIn("linkedin.com/in/muhammed-sahal", body)
         self.assertNotIn("github.com", body)
 
+    def test_retry_on_error_and_log_execution_decorators(self):
+        attempts = {"count": 0}
+
+        @decorators.log_execution("Test Step")
+        @decorators.retry_on_error(retries=3, delay=0)
+        def flaky():
+            attempts["count"] += 1
+            if attempts["count"] < 3:
+                raise RuntimeError("transient")
+            return "ok"
+
+        self.assertEqual(flaky(), "ok")
+        self.assertEqual(attempts["count"], 3)
+
     def test_non_website_business_detection_and_pitch(self):
         self.assertTrue(non_website_business_outreach._is_non_website(""))
         self.assertTrue(non_website_business_outreach._is_non_website("https://instagram.com/myshop"))
@@ -207,6 +222,20 @@ class TestCVGeneratorAndFinder(unittest.TestCase):
         self.assertIn("sahal-porfolio.vercel.app", body)
         self.assertIn("linkedin.com/in/muhammed-sahal", body)
         self.assertNotIn("github.com", body)
+
+    def test_retry_on_error_and_log_execution_decorators(self):
+        attempts = {"count": 0}
+
+        @decorators.log_execution("Test Step")
+        @decorators.retry_on_error(retries=3, delay=0)
+        def flaky():
+            attempts["count"] += 1
+            if attempts["count"] < 3:
+                raise RuntimeError("transient")
+            return "ok"
+
+        self.assertEqual(flaky(), "ok")
+        self.assertEqual(attempts["count"], 3)
 
 
 if __name__ == "__main__":

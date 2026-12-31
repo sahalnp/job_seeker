@@ -14,6 +14,7 @@ from email.message import EmailMessage
 from pathlib import Path
 
 from cv_generator import generate_tailored_cv
+from decorators import log_execution, retry_on_error
 from templates import build_email_content
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -129,6 +130,7 @@ def build_message(sender: str, recipient: str, subject: str, body: str, cv_path:
     return msg
 
 
+@retry_on_error(retries=2, delay=2.0, reraise=True)
 def send_via_gmail(sender: str, app_password: str, msg: EmailMessage) -> None:
     """Send an EmailMessage through Gmail SMTP over SSL."""
     context = ssl.create_default_context()
@@ -137,6 +139,7 @@ def send_via_gmail(sender: str, app_password: str, msg: EmailMessage) -> None:
         server.send_message(msg)
 
 
+@log_execution("Job Application Emailer")
 def process_applications(
     jobs_csv: Path,
     cv_path: Path,
@@ -248,6 +251,7 @@ def send_run_summary_email(
     run_results: list[dict[str, str]],
     summary_prefix: str = "[Job Emailer Summary]",
     recipient: str | None = None,
+    heading: str = "Automated Job Application Run Summary",
 ) -> None:
     """Send an HTML-table summary notification email to REPORT_EMAIL (or sender) after a run."""
     ts = datetime.now(timezone.utc).isoformat()
@@ -266,7 +270,7 @@ def send_run_summary_email(
     ]
     details_txt = "\n".join(plain_rows) if plain_rows else "No new applications were sent in this run."
     msg.set_content(
-        f"Automated Job Application Run Summary\n"
+        f"{heading}\n"
         f"Timestamp (UTC): {ts}\n\n"
         f"Sent: {stats['sent']} | Skipped: {stats['skipped']} | Failed: {stats['failed']}\n\n"
         f"{details_txt}\n"
@@ -300,7 +304,7 @@ def send_run_summary_email(
 
     html_body = (
         "<html><body style='font-family:Arial,sans-serif;color:#111;'>"
-        "<h2 style='margin-bottom:4px;'>Automated Job Application Run Summary</h2>"
+        f"<h2 style='margin-bottom:4px;'>{esc(heading)}</h2>"
         f"<p style='color:#555;margin-top:0;'>Timestamp (UTC): {esc(ts)}</p>"
         f"<p><strong>Sent:</strong> {stats['sent']} &nbsp;|&nbsp; "
         f"<strong>Skipped:</strong> {stats['skipped']} &nbsp;|&nbsp; "

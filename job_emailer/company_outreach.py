@@ -15,6 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from cv_generator import BASE_CV_DATA, html_to_pdf, render_cv_html, tailor_cv_data
+from decorators import log_execution
 from emailer import (
     DEFAULT_BACKEND_ENV,
     DEFAULT_GENERATED_CVS_DIR,
@@ -155,7 +156,7 @@ def inspect_company_website(url: str, hunter_key: str = "") -> tuple[str, str]:
     return best_email, summary
 
 
-def _extract_company_links_from_directory(url: str, limit: int = 8) -> list[str]:
+def _extract_company_links_from_directory(url: str, limit: int = 25) -> list[str]:
     """Extract outbound company website URLs from a directory/IT-park listing page."""
     links: list[str] = []
     try:
@@ -184,6 +185,7 @@ def _extract_company_links_from_directory(url: str, limit: int = 8) -> list[str]
     return links
 
 
+@log_execution("IT Company Discovery")
 def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[str, str]]:
     """Search Google (via Serper.dev) for real IT/software companies & startups and extract emails/profiles."""
     queries = (
@@ -195,6 +197,11 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
             '"software development company" India "careers@" OR "hr@" OR "jobs@" -site:linkedin.com -site:clutch.co',
             '"AI startup" OR "SaaS startup" India OR remote "careers@" OR "jobs@" OR "hello@" Python OR React',
             '(site:infopark.in/companies OR site:technopark.org/company-details) software',
+            '"software company" Bangalore OR Bengaluru OR Hyderabad "careers@" OR "hr@" OR "jobs@" -site:linkedin.com',
+            '"software company" Pune OR Chennai OR Mumbai "careers@" OR "hr@" OR "jobs@" -site:linkedin.com',
+            '"Python" OR "Django" OR "FastAPI" "software company" India contact OR careers -site:linkedin.com -site:clutch.co',
+            '"IT company" Kochi OR Calicut OR Kozhikode OR Trivandrum careers OR contact -site:linkedin.com -site:justdial.com',
+            '"web development company" OR "app development company" India "info@" OR "hello@" OR "careers@" -site:linkedin.com',
         ]
     )
 
@@ -204,7 +211,7 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
     pending_targets: list[tuple[str, str, str, list[str], str]] = []
 
     for query in queries:
-        for page in (1, 2):
+        for page in (1, 2, 3):
             try:
                 resp = requests.post(
                     "https://google.serper.dev/search",
@@ -254,8 +261,8 @@ def discover_companies(serper_key: str, custom_company: str = "") -> list[dict[s
             "company_summary": site_summary[:2500],
         }
 
-    with ThreadPoolExecutor(max_workers=10) as pool:
-        futures = [pool.submit(_process_target, t) for t in pending_targets[:40]]
+    with ThreadPoolExecutor(max_workers=15) as pool:
+        futures = [pool.submit(_process_target, t) for t in pending_targets[:200]]
         for fut in as_completed(futures):
             res = fut.result()
             if res:
@@ -445,6 +452,7 @@ def run_outreach(
             run_results,
             summary_prefix="[Company Email Sending]",
             recipient=report_to,
+            heading="Company CV Send",
         )
         print(f"[NOTIFY] Company outreach summary sent to {report_to}")
 

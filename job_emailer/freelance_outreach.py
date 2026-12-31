@@ -12,6 +12,7 @@ from pathlib import Path
 
 import requests
 
+from decorators import log_execution
 from emailer import (
     DEFAULT_BACKEND_ENV,
     DEFAULT_LOCAL_ENV,
@@ -79,6 +80,7 @@ def _clean_lead_meta(title: str, snippet: str, link: str) -> tuple[str, str]:
     return domain[:60], "Website / App Development"
 
 
+@log_execution("Freelance Lead Discovery")
 def discover_freelance_leads(serper_key: str) -> list[dict[str, str]]:
     """Search Google via Serper.dev for people/businesses needing a website or app built."""
     queries = [

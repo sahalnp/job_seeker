@@ -12,6 +12,7 @@ from typing import Any
 import requests
 from bs4 import BeautifulSoup
 
+from decorators import log_execution
 from emailer import DEFAULT_BACKEND_ENV, DEFAULT_JOBS_CSV, DEFAULT_LOCAL_ENV, load_env_file
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
@@ -460,6 +461,7 @@ def fetch_gemini_google_search_jobs(api_key: str) -> list[dict[str, str]]:
     return jobs
 
 
+@log_execution("Job Discovery")
 def discover_and_save(jobs_csv: Path, env_file: Path | None = None) -> int:
     """Discover new jobs with contact emails and append unseen ones to jobs_csv."""
     if env_file:
